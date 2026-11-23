@@ -81,7 +81,7 @@ def _overview(report: dict[str, Any]) -> dict[str, Any]:
         )
     else:
         lines.append("No published permit finding is attached to this property in the current report.")
-    flood = _first(report["findings"], "flood:")
+    flood = next((row for row in report["findings"] if row.get("theme") == "Flood hazard designation"), None)
     if flood:
         citations.append(_cite("c3", flood))
         lines.append(f"{flood['what']} [c3]")

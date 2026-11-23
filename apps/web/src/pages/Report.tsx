@@ -87,11 +87,12 @@ export function ReportPage() {
       });
     }
     if (flood) {
-      const zone = flood.fields.FZONE ? String(flood.fields.FZONE) : flood.title;
+      const confirmed = flood.status === "available" || flood.status === "available_with_limitations";
+      const zone = confirmed && flood.fields.FZONE ? String(flood.fields.FZONE) : flood.title;
       next.push({
         key: flood.id,
         word: zone,
-        text: flood.status === "checked_none" ? flood.what : "Flood zone at this point. Not a forecast.",
+        text: confirmed ? "Flood zone at this point. Not a forecast." : flood.what,
         finding: flood,
       });
     }

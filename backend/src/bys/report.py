@@ -103,10 +103,10 @@ def assemble(
         findings.append(_permit_finding(row, "unit_folio"))
     for row in parent_permits:
         findings.append(_permit_finding(row, "parent_folio"))
-    if flood and flood.get("zone_code"):
+    if flood and flood.get("zone_code") and _flood_coverage(coverage) in {None, "available", "available_with_limitations"}:
         findings.append(_flood_finding(flood))
-    elif flood is None:
-        findings.append(_flood_missing_finding(identity))
+    else:
+        findings.append(_flood_outcome_finding(identity, flood, coverage))
     checklist = _checklist(intent, official_use, findings, coverage)
     return {
         "property": _property_payload(identity, official_use),
@@ -344,6 +344,81 @@ def _flood_finding(flood: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def _flood_coverage(coverage: list[dict[str, Any]]) -> str | None:
+    for row in coverage:
+        if row.get("source_id") == "mdc_fema_flood":
+            return row.get("status")
+    return None
+
+
+def _flood_detail(coverage: list[dict[str, Any]]) -> str:
+    for row in coverage:
+        if row.get("source_id") == "mdc_fema_flood":
+            return row.get("detail") or ""
+    return ""
+
+
+def _flood_outcome_finding(
+    identity: dict[str, Any],
+    flood: dict[str, Any] | None,
+    coverage: list[dict[str, Any]],
+) -> dict[str, Any]:
+    status = _flood_coverage(coverage)
+    detail = _flood_detail(coverage)
+    prior = (flood or {}).get("zone_code")
+    if status == "temporarily_unavailable":
+        what = "The flood layer could not be checked. This is not a property with no flood designation."
+        if prior:
+            what += f" A previous check recorded zone {prior}, and that value was not reconfirmed."
+        if detail:
+            what += f" {detail}"
+        return _finding(
+            finding_id=f"flood-failed:{identity['property_id']}",
+            theme="Flood hazard designation",
+            title="Flood layer unavailable",
+            what=what,
+            why="A failed source is not the same as a checked property with no flood zone.",
+            ask="Check the FEMA Flood Map Service Center. Do not treat this page as a completed flood check.",
+            source_name="Miami-Dade FEMA flood zones",
+            source_record_id=identity.get("folio"),
+            source_url=FLOOD,
+            attribution="source_failed",
+            fields={"FZONE": None, "prior_zone": prior},
+            status="temporarily_unavailable",
+        )
+    if status == "not_covered":
+        return _finding(
+            finding_id=f"flood-uncovered:{identity['property_id']}",
+            theme="Flood hazard designation",
+            title="Flood layer not covered",
+            what=detail or "This report did not query a flood layer for this property.",
+            why="Not covered is not a determination that the property is outside a flood zone.",
+            ask="Ask which flood map, if any, applies before you treat flood insurance as settled.",
+            source_name="Miami-Dade FEMA flood zones",
+            source_record_id=identity.get("folio"),
+            source_url=FLOOD,
+            attribution="not_covered",
+            fields={"FZONE": None},
+            status="not_covered",
+        )
+    if status == "checked_none":
+        return _flood_missing_finding(identity)
+    return _finding(
+        finding_id=f"flood-unchecked:{identity['property_id']}",
+        theme="Flood hazard designation",
+        title="Flood layer not checked",
+        what="No flood check is recorded for this property. That is not a determination of no flood zone.",
+        why="A missing row is not evidence that the layer was queried and returned nothing.",
+        ask="Reload the property, then check the source status before you rely on the absence of a zone.",
+        source_name="Miami-Dade FEMA flood zones",
+        source_record_id=identity.get("folio"),
+        source_url=FLOOD,
+        attribution="not_checked",
+        fields={"FZONE": None},
+        status="not_checked",
+    )
+
+
 def _flood_missing_finding(identity: dict[str, Any]) -> dict[str, Any]:
     return _finding(
         finding_id=f"flood-none:{identity['property_id']}",
@@ -388,6 +463,14 @@ def _checklist(intent: str, official_use: str, findings: list[dict[str, Any]], c
                     "id": f"ask-{finding['id']}",
                     "kind": "evidence",
                     "text": "Ask for an elevation certificate and any Letter of Map Change. The zone on this page is not a premium quote.",
+                }
+            )
+        if finding["id"].startswith("flood-failed"):
+            items.append(
+                {
+                    "id": f"ask-{finding['id']}",
+                    "kind": "evidence",
+                    "text": "The flood layer could not be checked. Do not treat this as no flood zone. Check the FEMA map before you decide on flood insurance.",
                 }
             )
         if finding["id"].startswith("refused:"):
