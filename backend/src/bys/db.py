@@ -177,3 +177,60 @@ def set_coverage(
         """,
         (property_id, source_id, status, detail, utcnow()),
     )
+
+
+def upsert_freshness(
+    conn: psycopg.Connection,
+    *,
+    source_id: str,
+    status: str,
+    scope: str,
+    note: str,
+    upstream_count: int | None = None,
+    retrieved_count: int | None = None,
+    accepted_count: int | None = None,
+    rejected_count: int | None = None,
+    published_count: int | None = None,
+    source_edited_at: str | None = None,
+) -> None:
+    succeeded = status == "succeeded"
+    conn.execute(
+        """
+        INSERT INTO ops.source_freshness (
+          source_id, upstream_count, retrieved_count, accepted_count, rejected_count,
+          published_count, last_attempt_at, last_success_at, last_status,
+          source_edited_at, scope, note
+        ) VALUES (
+          %s, %s, %s, %s, %s, %s, %s,
+          CASE WHEN %s THEN %s ELSE NULL END,
+          %s, %s::timestamptz, %s, %s
+        )
+        ON CONFLICT (source_id) DO UPDATE SET
+          upstream_count = COALESCE(EXCLUDED.upstream_count, ops.source_freshness.upstream_count),
+          retrieved_count = EXCLUDED.retrieved_count,
+          accepted_count = EXCLUDED.accepted_count,
+          rejected_count = EXCLUDED.rejected_count,
+          published_count = EXCLUDED.published_count,
+          last_attempt_at = EXCLUDED.last_attempt_at,
+          last_success_at = COALESCE(EXCLUDED.last_success_at, ops.source_freshness.last_success_at),
+          last_status = EXCLUDED.last_status,
+          source_edited_at = COALESCE(EXCLUDED.source_edited_at, ops.source_freshness.source_edited_at),
+          scope = EXCLUDED.scope,
+          note = EXCLUDED.note
+        """,
+        (
+            source_id,
+            upstream_count,
+            retrieved_count,
+            accepted_count,
+            rejected_count,
+            published_count,
+            utcnow(),
+            succeeded,
+            utcnow(),
+            status,
+            source_edited_at,
+            scope,
+            note,
+        ),
+    )

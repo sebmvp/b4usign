@@ -21,6 +21,7 @@ class ArcGISClient:
         )
         self.pause_s = pause_s
         self._owns_client = client is None
+        self._layer_info: dict[str, dict[str, Any]] = {}
 
     def close(self) -> None:
         if self._owns_client:
@@ -50,7 +51,44 @@ class ArcGISClient:
     def metadata(self, layer_url: str) -> dict[str, Any]:
         response = self.client.get(layer_url, params={"f": "json"})
         response.raise_for_status()
-        return response.json()
+        payload = response.json()
+        if payload.get("error"):
+            raise ArcGISError(str(payload["error"]))
+        return payload
+
+    def layer_info(self, layer_url: str) -> dict[str, Any]:
+        """Schema and edit stamp. A metadata failure does not invent a stamp."""
+        cached = self._layer_info.get(layer_url)
+        if cached is not None:
+            return cached
+        info: dict[str, Any] = {
+            "name": None,
+            "max_record_count": None,
+            "object_id_field": None,
+            "fields": [],
+            "edited_at": None,
+        }
+        try:
+            payload = self.metadata(layer_url)
+        except (ArcGISError, httpx.HTTPError, ValueError):
+            self._layer_info[layer_url] = info
+            return info
+        edited = (payload.get("editingInfo") or {}).get("dataLastEditDate")
+        if isinstance(edited, (int, float)):
+            from datetime import datetime, timezone
+
+            info["edited_at"] = datetime.fromtimestamp(edited / 1000, tz=timezone.utc).isoformat()
+        info["name"] = payload.get("name")
+        info["max_record_count"] = payload.get("maxRecordCount")
+        info["object_id_field"] = payload.get("objectIdField")
+        info["fields"] = [field.get("name") for field in payload.get("fields") or [] if field.get("name")]
+        self._layer_info[layer_url] = info
+        return info
+
+    def count(self, layer_url: str, where: str = "1=1") -> int | None:
+        page = self.query(layer_url, {"where": where, "returnCountOnly": "true"})
+        value = page.get("count")
+        return int(value) if isinstance(value, int) else None
 
     def pages(
         self,
@@ -61,6 +99,7 @@ class ArcGISClient:
         page_size: int = 1000,
         object_id_field: str = "OBJECTID",
         extra: dict[str, Any] | None = None,
+        on_page=None,
     ) -> list[dict[str, Any]]:
         """Page with a stable order. A repeated page does not loop forever."""
         features: list[dict[str, Any]] = []
@@ -79,6 +118,8 @@ class ArcGISClient:
             if extra:
                 params.update(extra)
             page = self.query(layer_url, params)
+            if on_page is not None:
+                on_page(dict(params), page)
             batch = page.get("features") or []
             if not batch:
                 break

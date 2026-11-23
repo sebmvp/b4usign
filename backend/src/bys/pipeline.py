@@ -16,6 +16,7 @@ from psycopg.types.json import Jsonb
 from .arcgis import ArcGISClient, ArcGISError
 from .bronze import utcnow, write_bronze, write_jsonl
 from .config import DATA_ROOT
+from .capture import keep_pages, standardize
 from .db import (
     connect,
     finish_run,
@@ -24,6 +25,7 @@ from .db import (
     record_snapshot,
     set_coverage,
     start_run,
+    upsert_freshness,
     upsert_sources,
 )
 from .geo import (
@@ -116,12 +118,18 @@ def resolve_property(folio: str) -> str:
 
 
 def _resolve(client: ArcGISClient, folio: str) -> str:
+    run_id = new_id()
+    point_pages: list[dict[str, Any]] = []
     point_features = client.pages(
         PA_POINTS,
         f"FOLIO = '{folio}'",
         "OBJECTID,FOLIO,TRUE_SITE_ADDR,CONDO_FLAG,PARENT_FOLIO",
         page_size=5,
+        on_page=lambda params, page: point_pages.append({"params": params, "payload": page}),
     )
+    point_info = client.layer_info(PA_POINTS)
+    keep_pages("mdc_property_points", PA_POINTS, point_pages, run_id, point_info)
+    standardize("mdc_property_points", run_id, point_features)
     if not point_features:
         raise PropertyNotFound(f"No Miami-Dade property point for folio {folio}.")
     subject = parcel_from_feature(point_features[0])
@@ -134,18 +142,27 @@ def _resolve(client: ArcGISClient, folio: str) -> str:
     subject["parent_folio"] = parent_folio
 
     parent = None
+    parent_pages: list[dict[str, Any]] = []
     if parent_folio:
         parent_features = client.pages(
             PA_POINTS,
             f"FOLIO = '{parent_folio}'",
             "OBJECTID,FOLIO,TRUE_SITE_ADDR,CONDO_FLAG,PARENT_FOLIO",
             page_size=5,
+            on_page=lambda params, page: parent_pages.append({"params": params, "payload": page}),
         )
+        keep_pages("mdc_property_points", PA_POINTS, parent_pages, run_id, point_info)
         if parent_features:
             parent = parcel_from_feature(parent_features[0])
 
-    polygon = _first_polygon(client, folio)
-    parent_polygon = _first_polygon(client, parent_folio) if parent_folio else None
+    polygon_error = None
+    try:
+        polygon = _first_polygon(client, folio, run_id)
+        parent_polygon = _first_polygon(client, parent_folio, run_id) if parent_folio else None
+    except ArcGISError as exc:
+        polygon_error = str(exc)
+        polygon = None
+        parent_polygon = None
     if polygon:
         subject = _attach_polygon(subject, polygon)
     elif parent_polygon and parent:
@@ -153,36 +170,62 @@ def _resolve(client: ArcGISClient, folio: str) -> str:
 
     folios = [folio] + ([parent_folio] if parent_folio else [])
     folio_where = " OR ".join(f"FOLIO = '{item}'" for item in folios)
-    building_features = client.pages(
-        BUILDINGS,
-        folio_where,
-        BUILDING_FIELDS,
-        page_size=50,
-    )
+    building_pages: list[dict[str, Any]] = []
+    building_error = None
+    try:
+        building_features = client.pages(
+            BUILDINGS,
+            folio_where,
+            BUILDING_FIELDS,
+            page_size=50,
+            on_page=lambda params, page: building_pages.append({"params": params, "payload": page}),
+        )
+    except ArcGISError as exc:
+        building_error = str(exc)
+        building_features = []
+    building_info = client.layer_info(BUILDINGS)
+    keep_pages("mdc_buildings", BUILDINGS, building_pages, run_id, building_info)
+    building_silver = standardize("mdc_buildings", run_id, building_features)
     buildings = [building_from_feature(feature) for feature in building_features]
     buildings = [row for row in buildings if row.get("ubid")]
 
     lon, lat = subject.get("lon"), subject.get("lat")
     if (lon is None or lat is None) and parent:
         lon, lat = parent.get("lon"), parent.get("lat")
-    jurisdiction = _jurisdiction(client, lon, lat) if lon is not None else None
+    jurisdiction = None
+    jurisdiction_error = None
+    if lon is not None and lat is not None:
+        try:
+            jurisdiction = _jurisdiction(client, lon, lat)
+        except ArcGISError as exc:
+            jurisdiction_error = str(exc)
 
     permits_raw: list[dict[str, Any]] = []
+    permit_pages: list[dict[str, Any]] = []
     permit_error = None
     city_code = (jurisdiction or {}).get("source_code")
     if city_code == CITY_OF_MIAMI_CODE:
         try:
             for item in folios:
                 permits_raw.extend(
-                    client.pages(PERMITS, f"Folio = '{item}'", PERMIT_FIELDS, page_size=500)
+                    client.pages(
+                        PERMITS,
+                        f"Folio = '{item}'",
+                        PERMIT_FIELDS,
+                        page_size=500,
+                        on_page=lambda params, page: permit_pages.append({"params": params, "payload": page}),
+                    )
                 )
         except ArcGISError as exc:
             permit_error = str(exc)
+    permit_info = client.layer_info(PERMITS)
+    keep_pages("miami_permits", PERMITS, permit_pages, run_id, permit_info)
+    standardize("miami_permits", f"{run_id}/standardized", permits_raw)
     flood_raw = None
     flood_error = None
-    if lon is not None:
+    if lon is not None and lat is not None:
         try:
-            flood_raw = _flood(client, lon, lat)
+            flood_raw = _flood(client, lon, lat, run_id)
         except ArcGISError as exc:
             flood_error = str(exc)
 
@@ -191,7 +234,20 @@ def _resolve(client: ArcGISClient, folio: str) -> str:
     refused = refused_address_matches(folio, parent_folio, collisions)
 
     property_id = property_id_for(folio)
-    run_id = new_id()
+    if flood_raw:
+        standardize("mdc_fema_flood", run_id, [flood_raw])
+    elif flood_error:
+        from .bronze import archive_response
+
+        archive_response(
+            "mdc_fema_flood",
+            endpoint=FLOOD,
+            params={"lon": lon, "lat": lat},
+            payload={"error": flood_error},
+            run_id=run_id,
+            record_count=0,
+            source_edited_at=client.layer_info(FLOOD).get("edited_at"),
+        )
     bronze_dir, bronze_hash = write_bronze(
         "property_resolve",
         run_id,
@@ -242,11 +298,15 @@ def _resolve(client: ArcGISClient, folio: str) -> str:
                     parent,
                     buildings,
                     jurisdiction,
+                    jurisdiction_error,
                     valid_permits,
                     rejected_permits,
                     flood_raw,
                     flood_error,
                     permit_error,
+                    polygon_error,
+                    building_error,
+                    building_silver,
                     refused,
                     geometry_kind,
                     geom,
@@ -279,15 +339,20 @@ def _resolve(client: ArcGISClient, folio: str) -> str:
     return property_id
 
 
-def _first_polygon(client: ArcGISClient, folio: str | None) -> dict[str, Any] | None:
+def _first_polygon(client: ArcGISClient, folio: str | None, run_id: str | None = None) -> dict[str, Any] | None:
     if not folio:
         return None
+    pages: list[dict[str, Any]] = []
     features = client.pages(
         PA_POLYGONS,
         f"FOLIO = '{folio}'",
         "OBJECTID,FOLIO,CONDOFLG,PID",
         page_size=2,
+        on_page=lambda params, page: pages.append({"params": params, "payload": page}),
     )
+    if run_id:
+        keep_pages("mdc_property_polygons", PA_POLYGONS, pages, run_id, client.layer_info(PA_POLYGONS))
+        standardize("mdc_property_polygons", f"{run_id}-{folio}", features)
     return features[0] if features else None
 
 
@@ -325,21 +390,31 @@ def _jurisdiction(client: ArcGISClient, lon: float, lat: float) -> dict[str, str
     }
 
 
-def _flood(client: ArcGISClient, lon: float, lat: float) -> dict[str, Any] | None:
+def _flood(client: ArcGISClient, lon: float, lat: float, run_id: str) -> dict[str, Any] | None:
     geom = json.dumps({"x": lon, "y": lat, "spatialReference": {"wkid": 4326}})
-    page = client.query(
-        FLOOD,
-        {
-            "geometry": geom,
-            "geometryType": "esriGeometryPoint",
-            "inSR": "4326",
-            "spatialRel": "esriSpatialRelIntersects",
-            "outFields": "FID,FZONE,ZONESUBTY,ELEV,GlobalID",
-            "returnGeometry": "false",
-            "resultRecordCount": 1,
-        },
-    )
+    params = {
+        "geometry": geom,
+        "geometryType": "esriGeometryPoint",
+        "inSR": "4326",
+        "spatialRel": "esriSpatialRelIntersects",
+        "outFields": "FID,FZONE,ZONESUBTY,ELEV,GlobalID",
+        "returnGeometry": "false",
+        "resultRecordCount": 1,
+    }
+    page = client.query(FLOOD, params)
+    from .bronze import archive_response
+
     features = page.get("features") or []
+    archive_response(
+        "mdc_fema_flood",
+        endpoint=FLOOD,
+        params={"lon": lon, "lat": lat},
+        payload=page,
+        run_id=run_id,
+        record_count=len(features),
+        source_edited_at=client.layer_info(FLOOD).get("edited_at"),
+        schema_meta=client.layer_info(FLOOD),
+    )
     if not features:
         return None
     attrs = feature_attrs(features[0])
@@ -419,15 +494,28 @@ def _limitations(subject, parent, jurisdiction, buildings, refused, geometry_kin
 
 def _ensure_municipalities(conn, client: ArcGISClient) -> None:
     row = conn.execute("SELECT count(*) AS n FROM core.jurisdictions").fetchone()
-    if row and row["n"] >= 30:
+    fresh = None
+    try:
+        fresh = conn.execute(
+            "SELECT last_status, note FROM ops.source_freshness WHERE source_id = 'mdc_municipalities'"
+        ).fetchone()
+    except Exception:
+        conn.rollback()
+    if row and row["n"] >= 34 and fresh and fresh["last_status"] == "succeeded" and "union" in (fresh["note"] or ""):
         return
+    muni_pages: list[dict[str, Any]] = []
+    muni_run = new_id()
     features = client.pages(
         MUNICIPALITIES,
         "1=1",
         "FID,NAME,MUNICID,FIPSCODE",
         page_size=50,
         object_id_field="FID",
+        on_page=lambda params, page: muni_pages.append({"params": params, "payload": page}),
     )
+    muni_info = client.layer_info(MUNICIPALITIES)
+    keep_pages("mdc_municipalities", MUNICIPALITIES, muni_pages, muni_run, muni_info)
+    muni_silver = standardize("mdc_municipalities", muni_run, features)
     from .geo import arcgis_geometry
     from .hashing import content_hash
 
@@ -443,10 +531,10 @@ def _ensure_municipalities(conn, client: ArcGISClient) -> None:
                 """
                 INSERT INTO core.jurisdictions
                   (jurisdiction_id, source_code, name, fips, geom, content_hash, retrieved_at)
-                VALUES (%s, %s, %s, %s, ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326)), %s, %s)
+                VALUES (%s, %s, %s, %s, ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(%s), 4326)), 3)), %s, %s)
                 ON CONFLICT (jurisdiction_id) DO UPDATE SET
                   name = EXCLUDED.name,
-                  geom = EXCLUDED.geom,
+                  geom = ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Union(core.jurisdictions.geom, EXCLUDED.geom)), 3)),
                   content_hash = EXCLUDED.content_hash,
                   retrieved_at = EXCLUDED.retrieved_at
                 """,
@@ -461,6 +549,23 @@ def _ensure_municipalities(conn, client: ArcGISClient) -> None:
                 ),
                 skip_geom=geojson is None,
             )
+    with conn.transaction():
+        upsert_freshness(
+            conn,
+            source_id="mdc_municipalities",
+            status="succeeded",
+            scope="layer",
+            note=(
+                f"Unioned duplicate municipal codes into one geometry per code. "
+                f"Retrieved {len(features)} polygon parts; silver accepted {muni_silver['valid']} "
+                f"and rejected {muni_silver['rejected']}. This is the 48-part boundary layer, not a property fetch."
+            ),
+            retrieved_count=len(features),
+            accepted_count=muni_silver["valid"],
+            rejected_count=muni_silver["rejected"],
+            published_count=muni_silver["valid"],
+            source_edited_at=muni_info.get("edited_at"),
+        )
     conn.commit()
 
 
@@ -482,11 +587,15 @@ def _publish(
     parent: dict[str, Any] | None,
     buildings: list[dict[str, Any]],
     jurisdiction: dict[str, str] | None,
+    jurisdiction_error: str | None,
     valid_permits: list[dict[str, Any]],
     rejected_permits: list[dict[str, Any]],
     flood: dict[str, Any] | None,
     flood_error: str | None,
     permit_error: str | None,
+    polygon_error: str | None,
+    building_error: str | None,
+    building_silver: dict[str, int],
     refused: list[dict[str, Any]],
     geometry_kind: str,
     geom: dict[str, Any] | None,
@@ -624,11 +733,16 @@ def _publish(
         conn,
         property_id,
         jurisdiction,
+        jurisdiction_error,
         silver_stats,
         permit_error,
         flood,
         flood_error,
         buildings,
+        building_error,
+        building_silver,
+        polygon_error,
+        geometry_kind,
         now,
     )
     record_snapshot(
@@ -642,7 +756,22 @@ def _publish(
     )
 
 
-def _coverage(conn, property_id, jurisdiction, silver_stats, permit_error, flood, flood_error, buildings, now) -> None:
+def _coverage(
+    conn,
+    property_id,
+    jurisdiction,
+    jurisdiction_error,
+    silver_stats,
+    permit_error,
+    flood,
+    flood_error,
+    buildings,
+    building_error,
+    building_silver,
+    polygon_error,
+    geometry_kind,
+    now,
+) -> None:
     set_coverage(
         conn,
         property_id,
@@ -650,6 +779,50 @@ def _coverage(conn, property_id, jurisdiction, silver_stats, permit_error, flood
         "available",
         "Official folio returned by the property appraiser point layer.",
     )
+    if polygon_error:
+        set_coverage(conn, property_id, "mdc_property_polygons", "temporarily_unavailable", polygon_error)
+    elif geometry_kind == "point_only":
+        set_coverage(
+            conn,
+            property_id,
+            "mdc_property_polygons",
+            "checked_none",
+            "No parcel polygon was returned for this folio or its parent folio.",
+        )
+    elif geometry_kind == "parent_parcel":
+        set_coverage(
+            conn,
+            property_id,
+            "mdc_property_polygons",
+            "available_with_limitations",
+            "The stored outline is the parent parcel, not the unit interior.",
+        )
+    else:
+        set_coverage(
+            conn,
+            property_id,
+            "mdc_property_polygons",
+            "available",
+            "Parcel polygon returned for this folio.",
+        )
+    if jurisdiction_error:
+        set_coverage(conn, property_id, "mdc_municipalities", "temporarily_unavailable", jurisdiction_error)
+    elif not jurisdiction:
+        set_coverage(
+            conn,
+            property_id,
+            "mdc_municipalities",
+            "checked_none",
+            "The municipal boundary layer returned no polygon at this point.",
+        )
+    else:
+        set_coverage(
+            conn,
+            property_id,
+            "mdc_municipalities",
+            "available",
+            f"Point falls in {jurisdiction.get('name')} (code {jurisdiction.get('source_code')}).",
+        )
     if not jurisdiction:
         set_coverage(
             conn,
@@ -698,7 +871,9 @@ def _coverage(conn, property_id, jurisdiction, silver_stats, permit_error, flood
             "available",
             f"Published {silver_stats['valid']} City of Miami permit records.",
         )
-    if buildings:
+    if building_error:
+        set_coverage(conn, property_id, "mdc_buildings", "temporarily_unavailable", building_error)
+    elif buildings:
         status = "available_with_limitations" if len(buildings) > 1 else "available"
         set_coverage(
             conn,
@@ -747,7 +922,83 @@ def _coverage(conn, property_id, jurisdiction, silver_stats, permit_error, flood
         "not_covered",
         "311 requests are not in this report. A missing feed is not an absence of complaints.",
     )
+    _freshness_for_property(
+        conn,
+        jurisdiction_error,
+        permit_error,
+        flood_error,
+        polygon_error,
+        building_error,
+        building_silver,
+        silver_stats,
+        len(buildings),
+    )
     del now
+
+
+def _freshness_for_property(
+    conn,
+    jurisdiction_error,
+    permit_error,
+    flood_error,
+    polygon_error,
+    building_error,
+    building_silver,
+    silver_stats,
+    building_count,
+) -> None:
+    """Last folio-scoped fetch. upstream_count stays empty until a live audit."""
+    rows = [
+        ("mdc_property_points", "succeeded", "folio", 1, 1, 0, "Last fetch is the opened folio, not the county layer."),
+        (
+            "mdc_property_polygons",
+            "failed" if polygon_error else "succeeded",
+            "folio",
+            None,
+            None,
+            None,
+            polygon_error or "Last fetch is the opened folio, not the county polygon layer.",
+        ),
+        (
+            "mdc_buildings",
+            "failed" if building_error else "succeeded",
+            "folio",
+            building_silver.get("read"),
+            building_silver.get("valid"),
+            building_silver.get("rejected"),
+            building_error or f"Last fetch linked {building_count} footprint(s) by folio. Not a county extract.",
+        ),
+        (
+            "miami_permits",
+            "failed" if permit_error else "succeeded",
+            "folio",
+            silver_stats.get("read"),
+            silver_stats.get("valid"),
+            silver_stats.get("rejected"),
+            permit_error or "Last fetch is City of Miami permits for the opened folio. Not the citywide layer.",
+        ),
+        (
+            "mdc_fema_flood",
+            "failed" if flood_error else "succeeded",
+            "point",
+            None,
+            None,
+            None,
+            flood_error or "Last fetch is a point sample. Not the county flood layer.",
+        ),
+    ]
+    for source_id, status, scope, retrieved, accepted, rejected, note in rows:
+        upsert_freshness(
+            conn,
+            source_id=source_id,
+            status=status,
+            scope=scope,
+            note=note,
+            retrieved_count=retrieved,
+            accepted_count=accepted,
+            rejected_count=rejected,
+            published_count=accepted,
+        )
 
 
 def _upsert_parcel(conn, parcel: dict[str, Any], now) -> None:
