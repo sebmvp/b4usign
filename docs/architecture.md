@@ -1,10 +1,12 @@
 # Architecture
 
-Official service → bronze JSON on disk → DuckDB Parquet for permits → PostgreSQL/PostGIS → FastAPI → React.
+Official service → bronze JSON on disk, keyed by the hash of the original response → DuckDB Parquet for the records that fetch actually returned → PostgreSQL/PostGIS → FastAPI → React.
 
-DuckDB is the analytical step for the permit split: a row is published only when it has a permit number and a 13-digit folio. PostgreSQL is the database the app reads. PostGIS holds parcel geometry and municipal polygons so a point can be checked locally. The flood zone is not stored as a polygon.
+DuckDB standardizes the fetched rows and splits rejected identifiers out of the publish set. It does not hold the serving database. PostgreSQL is what the app reads. PostGIS holds parcel geometry, building footprints that matched a folio, and municipal polygons. A flood zone is a point sample, not a stored polygon.
 
-Iceberg, Spark, Trino, Airflow, and a separate vector database are not used. They are not needed for a property-scoped fetch.
+A folio fetch is not a county extract. Upstream counts from `returnCountOnly` are layer totals. Local row counts are what this app stored.
+
+Iceberg, Spark, Trino, Airflow, and a separate vector database are not used. They are not needed for a property-scoped fetch. A scheduler, if one is added later, has to call the same CLI commands. Nothing runs while the Mac is asleep.
 
 Identity is the folio the person selected. A parent folio is stored beside it. Address similarity does not create a link. That decision is written to `ops.match_reviews`.
 
