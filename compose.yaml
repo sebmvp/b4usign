@@ -1,3 +1,7 @@
+# Directory may be renamed to b4usign. Keep this name so Compose
+# keeps using the existing volume before-you-sign_bys_pg.
+name: before-you-sign
+
 services:
   db:
     image: postgis/postgis:16-3.4
