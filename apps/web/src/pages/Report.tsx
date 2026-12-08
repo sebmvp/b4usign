@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { getJson, type Finding, type Report } from "../api";
 import { MapPane } from "../components/MapPane";
+import { buildImplications } from "../implications";
 
 const SUGGESTED = [
   "What does the permit history suggest I should ask about?",
@@ -13,12 +14,6 @@ const SUGGESTED = [
 function displayAddress(value: string | null) {
   if (!value) return "Address not published";
   return value.toLowerCase().replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
-}
-
-function statusWord(finding: Finding) {
-  const raw = String(finding.fields.PermitStatus || finding.title.split("·")[0] || "").trim();
-  if (!raw) return "Permit";
-  return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
 }
 
 export function ReportPage() {
@@ -33,6 +28,7 @@ export function ReportPage() {
   const [question, setQuestion] = useState(SUGGESTED[0]);
   const [answer, setAnswer] = useState<{ answer: string; citations: { citation_id: string; finding_id: string; label: string; url: string | null }[]; abstained: boolean; limitations: string[] } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [picked, setPicked] = useState("");
 
   useEffect(() => {
     let cancel = false;
@@ -59,53 +55,8 @@ export function ReportPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const rows = useMemo(() => {
-    if (!report) return [];
-    const unit = report.findings.filter((finding) => finding.attribution === "unit_folio");
-    const parent = report.findings.filter((finding) => finding.attribution === "parent_folio");
-    const flood = report.findings.find((finding) => finding.theme.startsWith("Flood"));
-    const refused = report.findings.find((finding) => finding.attribution === "refused_address_match");
-    const next: { key: string; word: string; text: string; hot?: boolean; finding: Finding | null }[] = unit.map((finding) => {
-      const scope = String(finding.fields.ScopeOfWork || "").trim();
-      const short = scope && scope.length < 72 ? scope : "On this unit.";
-      return {
-        key: finding.id,
-        word: statusWord(finding),
-        text: statusWord(finding).toLowerCase() === "final"
-          ? `${short} Final is the city's word, not an inspection.`
-          : `${short} Ask if the work is finished.`,
-        hot: statusWord(finding).toLowerCase() === "active",
-        finding,
-      };
-    });
-    if (parent.length) {
-      next.push({
-        key: "parent",
-        word: String(parent.length),
-        text: "Permits on the parent parcel. Not this unit.",
-        finding: null,
-      });
-    }
-    if (flood) {
-      const confirmed = flood.status === "available" || flood.status === "available_with_limitations";
-      const zone = confirmed && flood.fields.FZONE ? String(flood.fields.FZONE) : flood.title;
-      next.push({
-        key: flood.id,
-        word: zone,
-        text: confirmed ? "Flood zone at this point. Not a forecast." : flood.what,
-        finding: flood,
-      });
-    }
-    if (refused) {
-      next.push({
-        key: refused.id,
-        word: "No",
-        text: "Same-street folio was not linked.",
-        finding: refused,
-      });
-    }
-    return next;
-  }, [report]);
+  const choices = useMemo(() => (report ? buildImplications(report) : []), [report]);
+  const selected = choices.find((item) => item.id === picked) || choices[0];
 
   async function onAsk(event: FormEvent) {
     event.preventDefault();
@@ -158,58 +109,92 @@ export function ReportPage() {
   }
 
   const property = report.property;
-  const parentPermits = report.findings.filter((finding) => finding.attribution === "parent_folio");
   const where = [
     property.municipality ? displayAddress(property.municipality) : "Municipality unresolved",
-    property.official_use === "condo" ? "condominium unit" : "house record",
+    report.official_use === "house" ? "house" : "condominium unit",
   ].join(" ");
+  const placeNote =
+    property.geometry_kind === "parent_parcel"
+      ? "The gold line is the parent parcel, not the unit."
+      : property.geometry_kind === "parcel"
+        ? "The gold line is this parcel."
+        : "The dot is a point. It is not a surveyed outline.";
 
   return (
-    <main className="sheet-page">
-      <div className="sheet-stage">
-        {property.lon != null && property.lat != null ? (
-          <MapPane
-            lon={property.lon}
-            lat={property.lat}
-            geometry={property.geometry}
-            geometryKind={property.geometry_kind}
-            sheet
-          />
-        ) : (
-          <p className="map-missing">No coordinates were published for this folio.</p>
-        )}
-        <aside className="sheet">
-          <div className="sheet-top">
+    <main className="record-page">
+      <div className="record-grid">
+        <section className="record-body">
+          <div className="record-top">
             <Link to="/" className="mark">Before You Sign</Link>
             <div className="seg" role="group" aria-label="Buy or rent">
               <button type="button" aria-pressed={intent === "buy"} onClick={() => setParams({ intent: "buy", use })}>Buy</button>
               <button type="button" aria-pressed={intent === "rent"} onClick={() => setParams({ intent: "rent", use })}>Rent</button>
             </div>
           </div>
-          <h1>{displayAddress(property.address)}</h1>
+          <div className="record-head">
+            <h1>{displayAddress(property.address)}</h1>
+            {selected ? <p className="record-fact">{selected.name}</p> : null}
+          </div>
           <p className="where">{where}</p>
-          {rows.map((row) => (
-            <button
-              key={row.key}
-              type="button"
-              className="scan"
-              onClick={() => {
-                if (row.finding) setOpen(row.finding);
-                else document.getElementById("parent-permits")?.scrollIntoView({ behavior: "smooth" });
-              }}
-            >
-              <span className={row.hot ? "word hot" : "word"}>{row.word}</span>
-              <span>{row.text}</span>
-            </button>
-          ))}
-          <p className="note">
-            {property.geometry_kind === "parent_parcel"
-              ? "The gold line is the parent parcel, not the unit."
-              : property.geometry_kind === "parcel"
-                ? "The gold line is the parcel polygon."
-                : "The dot is a point. It is not a surveyed outline."}
-          </p>
-          <p className="folio">Folio {property.folio}{property.parent_folio ? ` · Parent ${property.parent_folio}` : ""}</p>
+          {selected ? (
+            <>
+              <p className="record-say">{selected.meaning}</p>
+              <p className="record-why">{selected.why}</p>
+              <table className="record-table">
+                <tbody>
+                  {selected.rows.map((row) => (
+                    <tr key={row.label}>
+                      <th>{row.label}</th>
+                      <td>{row.value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {selected.lines ? (
+                <ul className="record-lines">
+                  {selected.lines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <p className="record-source">
+                {selected.sourceName}
+                {selected.sourceUrl ? (
+                  <>
+                    {" · "}
+                    <a href={selected.sourceUrl} target="_blank" rel="noreferrer">Open the source</a>
+                  </>
+                ) : null}
+              </p>
+            </>
+          ) : (
+            <p className="record-say">No checked record is on this folio yet.</p>
+          )}
+          <div className="impls" role="group" aria-label="What the records imply">
+            {choices.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={item.id === selected?.id}
+                onClick={() => setPicked(item.id)}
+              >
+                {item.name}
+              </button>
+            ))}
+          </div>
+        </section>
+        <aside className="record-photo">
+          {property.lon != null && property.lat != null ? (
+            <MapPane
+              lon={property.lon}
+              lat={property.lat}
+              geometry={property.geometry}
+              geometryKind={property.geometry_kind}
+            />
+          ) : (
+            <p className="map-missing">No coordinates were published for this folio.</p>
+          )}
+          <p className="record-cap">{placeNote} Esri, Maxar</p>
         </aside>
       </div>
 
@@ -217,20 +202,6 @@ export function ReportPage() {
       {report.refresh_error ? <p className="error page-pad">Live refresh failed. Showing the last stored report. {report.refresh_error}</p> : null}
 
       <div className="page-pad below">
-        {parentPermits.length > 0 ? (
-          <details className="card" id="parent-permits">
-            <summary>{parentPermits.length} permits on the parent parcel, not this unit</summary>
-            <div className="stack" style={{ marginTop: 12 }}>
-              {parentPermits.map((finding) => (
-                <button key={finding.id} className="finding" type="button" onClick={() => setOpen(finding)}>
-                  <h3>{finding.title}</h3>
-                  <p>{finding.what}</p>
-                </button>
-              ))}
-            </div>
-          </details>
-        ) : null}
-
         <div className="layout">
           <section className="side-block">
             <h2>What to ask</h2>

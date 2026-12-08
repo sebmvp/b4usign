@@ -1,6 +1,6 @@
 # Before You Sign
 
-This file is for later work in this repository. The product spec the owner wrote is not copied here. Code and the docs in `docs/` win when they disagree.
+This file is for later work in this repository. The product spec the owner wrote is not copied here. Code and the docs in `docs/` win when they disagree. The current demo and visuals are in `docs/state.md`.
 
 ## Product
 

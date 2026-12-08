@@ -207,3 +207,44 @@ def test_standardized_parquet_round_trip(tmp_path):
     assert rows[0]["permit_status"] == "Issued "
     assert rows[0]["permit_status_normalized"] == "Issued"
     assert not (tmp_path / "out" / "rejected.parquet").exists()
+
+
+def test_repeated_permit_number_is_one_record():
+    report = assemble(
+        IDENTITY,
+        [
+            {
+                "source_object_id": "1",
+                "permit_number": "PZ-1",
+                "folio": IDENTITY["folio"],
+                "permit_status": "Approved",
+                "permit_type": None,
+                "scope_of_work": None,
+                "status_at": None,
+                "retrieved_at": None,
+                "source_url": None,
+                "full_address": None,
+            },
+            {
+                "source_object_id": "2",
+                "permit_number": "PZ-1",
+                "folio": IDENTITY["folio"],
+                "permit_status": "Approved",
+                "permit_type": None,
+                "scope_of_work": None,
+                "status_at": None,
+                "retrieved_at": None,
+                "source_url": None,
+                "full_address": None,
+            },
+        ],
+        None,
+        [],
+        [],
+        [],
+        "buy",
+        "house",
+    )
+    permits = [row for row in report["findings"] if row["theme"] == "Permit history"]
+    assert len(permits) == 1
+    assert permits[0]["source_record_id"] == "PZ-1"

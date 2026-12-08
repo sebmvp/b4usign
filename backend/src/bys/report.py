@@ -93,12 +93,14 @@ def assemble(
         findings.append(_building_finding(identity, buildings))
     else:
         findings.append(_no_building_finding(identity))
-    unit_permits = [row for row in permits if row.get("folio") == identity.get("folio")]
-    parent_permits = [
-        row
-        for row in permits
-        if identity.get("parent_folio") and row.get("folio") == identity.get("parent_folio")
-    ]
+    unit_permits = _one_per_permit([row for row in permits if row.get("folio") == identity.get("folio")])
+    parent_permits = _one_per_permit(
+        [
+            row
+            for row in permits
+            if identity.get("parent_folio") and row.get("folio") == identity.get("parent_folio")
+        ]
+    )
     for row in unit_permits:
         findings.append(_permit_finding(row, "unit_folio"))
     for row in parent_permits:
@@ -139,6 +141,19 @@ def _property_payload(identity: dict[str, Any], official_use: str) -> dict[str, 
         "limitations": identity.get("limitations") or "",
         "source_url": folio_source_url(identity["folio"]),
     }
+
+
+def _one_per_permit(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The city file repeats a permit number. The report shows that number once."""
+    seen: set[str] = set()
+    kept = []
+    for row in rows:
+        number = row.get("permit_number")
+        if not number or number in seen:
+            continue
+        seen.add(number)
+        kept.append(row)
+    return kept
 
 
 def _identity_finding(identity: dict[str, Any]) -> dict[str, Any]:
@@ -351,6 +366,15 @@ def _flood_coverage(coverage: list[dict[str, Any]]) -> str | None:
     return None
 
 
+def _reader_detail(detail: str | None) -> str:
+    text = (detail or "").strip()
+    if not text:
+        return ""
+    if text[:1] in "{[" or "Token Required" in text or "messageCode" in text:
+        return "The county service did not return a result."
+    return text
+
+
 def _flood_detail(coverage: list[dict[str, Any]]) -> str:
     for row in coverage:
         if row.get("source_id") == "mdc_fema_flood":
@@ -370,8 +394,9 @@ def _flood_outcome_finding(
         what = "The flood layer could not be checked. This is not a property with no flood designation."
         if prior:
             what += f" A previous check recorded zone {prior}, and that value was not reconfirmed."
-        if detail:
-            what += f" {detail}"
+        public = _reader_detail(detail)
+        if public:
+            what += f" {public}"
         return _finding(
             finding_id=f"flood-failed:{identity['property_id']}",
             theme="Flood hazard designation",
@@ -571,7 +596,7 @@ def _coverage_payload(row: dict[str, Any]) -> dict[str, Any]:
         "source_id": row.get("source_id"),
         "status": status,
         "label": STATUS_LABELS.get(status, status),
-        "detail": row.get("detail"),
+        "detail": _reader_detail(row.get("detail")),
         "checked_at": _iso(row.get("checked_at")),
     }
 

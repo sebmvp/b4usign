@@ -2,11 +2,15 @@
 
 The listing looks great. What about the building?
 
-Before You Sign is a briefing for a Miami-Dade property before you rent or buy it. It finds the official folio, shows the public records that belong to that folio, and leaves out the ones that do not.
+Before You Sign is a briefing for a Miami-Dade property before you rent or buy it. Open a folio and the record is the page. The buttons are what the records imply. Each one shows the government fields it came from.
 
-![495 Brickell Ave 401. The gold line is the parent parcel. The sheet is the records.](docs/screenshots/report.jpg)
+![495 Brickell Ave 401. The page says a remodel is on this unit, and the buttons open the other records.](docs/screenshots/record.jpg)
 
-This is unit 401 at 495 Brickell Ave, opened in the app. The photograph is Esri World Imagery. The gold line is the county parent parcel, not the inside of the unit. The sheet is what those records say.
+This is unit 401, opened in the app. The sentence is the finding. The table is the original permit. The gold line on the photo is the parent parcel, not the inside of the unit. Active is not proof the work is finished. Listing price was not retrieved.
+
+The homepage is still the satellite map. Neighborhoods are the navigation. The pin is a loaded folio, not a listing.
+
+![Desktop homepage. Ocean-blue city limits. The pin is 495 Brickell Ave 401. No listing price.](docs/screenshots/explorer.jpg)
 
 ## What it is meant to be
 
@@ -68,7 +72,7 @@ npm --prefix apps/web install
 npm --prefix apps/web run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open http://127.0.0.1:5173/ and search `495 Brickell`. Pick folio `0141381500010`, not `0102100001070`.
+Open http://127.0.0.1:5173/ . The homepage is the map. Brickell is selected. Search `495 Brickell` and pick folio `0141381500010`, not `0102100001070`. There is no phone layout.
 
 PostGIS is on port 5433. Port 5432 is left alone. The local database password in `compose.yaml` is `bys`. It is a development default, not a production secret.
 
