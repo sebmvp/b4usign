@@ -72,7 +72,7 @@ npm --prefix apps/web install
 npm --prefix apps/web run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open http://127.0.0.1:5173/ . The homepage is the map. Brickell is selected. Search `495 Brickell` and pick folio `0141381500010`, not `0102100001070`. There is no phone layout.
+Open http://127.0.0.1:5173/ . The demo is two screens. The homepage is the satellite map. Brickell is selected. Search `495 Brickell` and pick folio `0141381500010`, not `0102100001070`. **Investigate this property** opens the briefing. **Back to the map**, on the top right of the photo, returns to the homepage. Sources and the records log are supporting pages, not the demo. http://127.0.0.1:5173/demo is a labeled fiction sample. Do not present it as a real property.
 
 PostGIS is on port 5433. Port 5432 is left alone. The local database password in `compose.yaml` is `bys`. It is a development default, not a production secret.
 

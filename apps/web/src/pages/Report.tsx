@@ -92,6 +92,7 @@ export function ReportPage() {
         <p className="kicker">Checking official records</p>
         <h1>Pulling the folio, the map, and the permit file.</h1>
         <p className="lede">This reads the county and city services. It can take a few seconds. Nothing on this page is a score.</p>
+        <p><Link to="/">Back to the map</Link></p>
       </main>
     );
   }

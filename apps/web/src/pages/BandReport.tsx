@@ -95,10 +95,14 @@ export function BandReport({
       {property.lon != null && property.lat != null ? (
         <div className="band-map" style={{ height }}>
           <MapPane lon={property.lon} lat={property.lat} geometry={property.geometry} geometryKind={property.geometry_kind} />
+          <Link to="/" className="back-map">Back to the map</Link>
           <p className="record-cap">{placeNote} Esri, Maxar</p>
         </div>
       ) : (
-        <p className="band-empty">No aerial photo was published for this record.</p>
+        <p className="band-empty">
+          No aerial photo was published for this record.{" "}
+          <Link to="/" className="back-map back-map-inline">Back to the map</Link>
+        </p>
       )}
       <div
         className="band-handle"
@@ -121,7 +125,7 @@ export function BandReport({
         <div className="band-head">
           <div>
             <div className="record-top">
-              <Link to="/" className="mark">Before You Sign</Link>
+              <Link to="/" className="mark">Back to the map</Link>
               <Link to="/sources">Sources</Link>
               <Link to="/engineering">Records log</Link>
             </div>

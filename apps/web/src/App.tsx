@@ -13,7 +13,7 @@ export function App() {
       {mapFirst ? null : (
         <header className="nav no-print">
           <Link to="/" className="wordmark">
-            Before You Sign
+            Map
           </Link>
           <nav>
             <Link to="/sources">Sources</Link>

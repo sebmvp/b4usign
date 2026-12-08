@@ -16,7 +16,7 @@ Brickell, Downtown, and Coconut Grove are cameras inside Miami. They are not off
 
 A pin is one of the three folios already stored. The fact on the pin is the flood zone, or "No zone" if none is stored. Listing price was not retrieved. Do not draw one.
 
-The investigation page is a map header. Drag the handle under the photo to resize it. The address is the title. One fact sits beside it. Ask is under a short list of what was learned. Categories open the records: property, renovations, flood, condition, legal, and association when it is a condo. A house does not say "this unit." Repeated copies of the same permit number are shown once. Missing sources stay missing.
+The investigation page is a map header. A white **Back to the map** button sits on the top right of the photo, and the same words are under the photo. That returns to the satellite homepage. Drag the handle under the photo to resize it. The address is the title. One fact sits beside it. Ask is under a short list of what was learned. Categories open the records: property, renovations, flood, condition, legal, and association when it is a condo. A house does not say "this unit." Repeated copies of the same permit number are shown once. Missing sources stay missing.
 
 An illustrative sample with fictional records is at http://127.0.0.1:5173/demo and `GET /api/v1/demo/report`. It is labeled synthetic. It is not mixed into a real folio.
 
