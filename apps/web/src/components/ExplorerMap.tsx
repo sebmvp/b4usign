@@ -45,7 +45,7 @@ export function ExplorerMap({ coverage, place, selectedPin, onPin }: Props) {
     map.on("load", () => {
       map.addSource("munis", {
         type: "geojson",
-        data: coverage.municipalities,
+        data: coverage.municipalities as GeoJSON.FeatureCollection,
         promoteId: "code",
       });
       map.addLayer({
