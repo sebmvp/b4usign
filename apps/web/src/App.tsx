@@ -1,23 +1,26 @@
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { EngineeringPage } from "./pages/Engineering";
-import { LandingPage } from "./pages/Landing";
+import { ExplorerPage } from "./pages/Explorer";
 import { ReportPage } from "./pages/Report";
 import { SourcesPage } from "./pages/Sources";
 
 export function App() {
+  const home = useLocation().pathname === "/";
   return (
     <>
-      <header className="nav no-print">
-        <Link to="/" className="wordmark">
-          Before You Sign
-        </Link>
-        <nav>
-          <Link to="/sources">Sources</Link>
-          <Link to="/engineering">Records log</Link>
-        </nav>
-      </header>
+      {home ? null : (
+        <header className="nav no-print">
+          <Link to="/" className="wordmark">
+            Before You Sign
+          </Link>
+          <nav>
+            <Link to="/sources">Sources</Link>
+            <Link to="/engineering">Records log</Link>
+          </nav>
+        </header>
+      )}
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<ExplorerPage />} />
         <Route path="/property/:propertyId" element={<ReportPage />} />
         <Route path="/sources" element={<SourcesPage />} />
         <Route path="/engineering" element={<EngineeringPage />} />

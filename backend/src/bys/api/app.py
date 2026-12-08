@@ -13,6 +13,7 @@ from ..db import connect, recover_orphans
 from ..geo import require_folio
 from ..pipeline import PropertyNotFound, resolve_property, search_live
 from ..report import geometry_for, load_report
+from ..mapview import load_map_coverage
 from ..sources import SOURCES
 
 
@@ -87,6 +88,14 @@ def sources() -> dict:
 @app.get("/api/v1/coverage")
 def coverage() -> dict:
     return sources()
+
+
+@app.get("/api/v1/map/coverage")
+def map_coverage() -> dict:
+    try:
+        return load_map_coverage()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Map coverage unavailable: {exc}") from exc
 
 
 @app.get("/api/v1/properties/search")

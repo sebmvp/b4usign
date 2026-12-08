@@ -1,3 +1,36 @@
+export type Place = {
+  id: string;
+  name: string;
+  code: string;
+  lon: number;
+  lat: number;
+  zoom: number;
+  property_id: string | null;
+  fact: string;
+  line: string;
+};
+
+export type MapPin = {
+  property_id: string;
+  folio: string;
+  address: string;
+  kind: string;
+  lon: number | null;
+  lat: number | null;
+  municipality: string | null;
+  code: string;
+  zone: string | null;
+  permit_search: "city_of_miami" | "not_applicable";
+};
+
+export type MapCoverage = {
+  municipalities: { type: "FeatureCollection"; features: unknown[] };
+  places: Place[];
+  pins: MapPin[];
+  legend: { stroke: string; label: string; detail: string }[];
+  not_drawn: string;
+};
+
 export type SearchHit = {
   property_id: string;
   folio: string;
