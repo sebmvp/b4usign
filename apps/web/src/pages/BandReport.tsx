@@ -52,7 +52,9 @@ export function BandReport({
   const topics = report.topics || [];
   const official = report.official_use || report.property.official_use;
   const overview = report.overview || topics.slice(0, 3).map((topic) => topic.summary);
-  const fact = shortFact(topics, official);
+  const fact = report.mode === "illustrative" && !topics.some((topic) => topic.id === "renovations")
+    ? "Synthetic example"
+    : shortFact(topics, official);
   const [height, setHeight] = useState(() => Number(sessionStorage.getItem("bys-map-h")) || 380);
   const drag = useRef<{ y: number; h: number } | null>(null);
 
