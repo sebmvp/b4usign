@@ -2,11 +2,11 @@
 
 The listing looks great. What about the building?
 
-Before You Sign is a briefing for a Miami-Dade property before you rent or buy it. Open a folio and the record is the page. The buttons are what the records imply. Each one shows the government fields it came from.
+Before You Sign is a briefing for a Miami-Dade property before you rent or buy it. Open a folio and the satellite photo is the header. Under it, the page says what the records imply, then lets you open each category.
 
-![495 Brickell Ave 401. The page says a remodel is on this unit, and the buttons open the other records.](docs/screenshots/record.jpg)
+![495 Brickell Ave 401. The map is the header. The page says a remodel is on record, and the categories open the records.](docs/screenshots/record.jpg)
 
-This is unit 401, opened in the app. The sentence is the finding. The table is the original permit. The gold line on the photo is the parent parcel, not the inside of the unit. Active is not proof the work is finished. Listing price was not retrieved.
+This is unit 401, opened in the app. The photo is the parent parcel, not the inside of the unit. Ask sits under the four lines, not at the bottom. Active is not proof the work is finished. Listing price was not retrieved.
 
 The homepage is still the satellite map. Neighborhoods are the navigation. The pin is a loaded folio, not a listing.
 
@@ -26,9 +26,9 @@ These records were loaded from the live county and city services on 23 November 
 
 - The unit has an Active remodel permit. The app tells you to ask if the work is finished. Active is not treated as done.
 - A second permit on the unit is Final. That is the city's word, not an inspection.
-- 37 other permits are on the parent parcel. They are not presented as this unit's.
+- 36 other permits are on the parent parcel. They are not presented as this unit's. They are not confirmed work on one physical building.
 - A commercial folio at the same street number was refused. The same address is not a match.
-- Flood zone AE is the map class at this point. No flood shape is drawn. It is not a forecast.
+- Flood information could not be reconfirmed on the last live check. An older result said AE. That was not treated as a new confirmation, and it is not a forecast.
 - Click a row and the source record is there.
 
 The same rules show their limits on two other loaded properties.

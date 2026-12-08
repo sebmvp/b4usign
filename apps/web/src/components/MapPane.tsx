@@ -42,6 +42,8 @@ export function MapPane({ lon, lat, geometry, geometryKind, sheet = false }: Pro
       zoom: 17,
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    const observer = new ResizeObserver(() => map.resize());
+    observer.observe(ref.current);
 
     map.on("load", () => {
       const wide = sheet && window.innerWidth > 860;
@@ -98,7 +100,10 @@ export function MapPane({ lon, lat, geometry, geometryKind, sheet = false }: Pro
       dot.title = geometryKind === "parent_parcel" ? "Property-appraiser point. The line is the parent parcel." : "Property-appraiser point.";
       new maplibregl.Marker({ element: dot }).setLngLat([lon, lat]).addTo(map);
     });
-    return () => map.remove();
+    return () => {
+      observer.disconnect();
+      map.remove();
+    };
   }, [lon, lat, geometry, geometryKind, sheet]);
 
   return <div ref={ref} className="map" role="img" aria-label="Property aerial photograph" />;

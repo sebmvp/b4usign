@@ -102,14 +102,17 @@ def assemble(
         ]
     )
     for row in unit_permits:
-        findings.append(_permit_finding(row, "unit_folio"))
+        findings.append(_permit_finding(row, "unit_folio", official_use))
     for row in parent_permits:
-        findings.append(_permit_finding(row, "parent_folio"))
+        findings.append(_permit_finding(row, "parent_folio", official_use))
     if flood and flood.get("zone_code") and _flood_coverage(coverage) in {None, "available", "available_with_limitations"}:
         findings.append(_flood_finding(flood))
     else:
         findings.append(_flood_outcome_finding(identity, flood, coverage))
     checklist = _checklist(intent, official_use, findings, coverage)
+    from .topics import build_topics, overview_lines
+
+    topics = build_topics(identity, official_use, intent, findings, [_coverage_payload(row) for row in coverage])
     return {
         "property": _property_payload(identity, official_use),
         "intent": intent,
@@ -118,8 +121,11 @@ def assemble(
         "findings": findings,
         "coverage": [_coverage_payload(row) for row in coverage],
         "checklist": checklist,
+        "topics": topics,
+        "overview": overview_lines(topics),
         "buildings": [_building_payload(row) for row in buildings],
         "retrieved_at": _iso(identity.get("retrieved_at")),
+        "mode": "real",
     }
 
 
@@ -273,14 +279,15 @@ def _no_building_finding(identity: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _permit_finding(row: dict[str, Any], attribution: str) -> dict[str, Any]:
+def _permit_finding(row: dict[str, Any], attribution: str, official_use: str = "condo") -> dict[str, Any]:
     status = row.get("permit_status") or "status not published"
     number = row.get("permit_number")
     scope = row.get("scope_of_work") or "scope not published"
+    place = "house" if official_use == "house" else "unit"
     where = (
-        "This record carries this unit folio."
+        f"This record carries this {place} folio."
         if attribution == "unit_folio"
-        else "This record is on the parent parcel folio, not the unit folio."
+        else f"This record is on the parent parcel folio, not the {place} folio."
     )
     return _finding(
         finding_id=f"permit:{row.get('source_object_id')}",
@@ -288,7 +295,7 @@ def _permit_finding(row: dict[str, Any], attribution: str) -> dict[str, Any]:
         title=f"{str(status).strip() or 'Permit'} · {number}",
         what=f"City of Miami permit {number} is recorded as \"{status}\". Type: {row.get('permit_type') or 'not published'}. Scope: {scope}. {where}",
         why=_permit_why(status),
-        ask=f"Ask whether the work under {number} is finished, and request the inspection history. A parent-parcel permit may not be about your unit."
+        ask=f"Ask whether the work under {number} is finished, and request the inspection history. A parent-parcel permit may not be about this {place}."
         if attribution == "parent_folio"
         else f"Ask whether the work under {number} is finished, and request the inspection history.",
         source_name="City of Miami All City Permits",
@@ -465,12 +472,11 @@ def _checklist(intent: str, official_use: str, findings: list[dict[str, Any]], c
     unit = [row for row in findings if row.get("attribution") == "unit_folio"]
     parent = [row for row in findings if row.get("attribution") == "parent_folio"]
     if unit:
-        numbers = ", ".join(str(row.get("source_record_id")) for row in unit[:4])
         items.append(
             {
                 "id": "ask-unit-permits",
                 "kind": "evidence",
-                "text": f"Ask whether the work under {numbers} is finished, and request the inspection history. A recorded status is not your inspection.",
+                "text": "Ask for evidence that the recorded renovation work was finished, and whether final inspection papers exist. The permit number is in the evidence, not proof the work is done.",
             }
         )
     if parent:
@@ -478,7 +484,7 @@ def _checklist(intent: str, official_use: str, findings: list[dict[str, Any]], c
             {
                 "id": "ask-parent-permits",
                 "kind": "evidence",
-                "text": f"{len(parent)} published permit records are on the parent parcel, not this unit. Ask which of them affect this unit.",
+                "text": f"{len(parent)} permit records are on the parent parcel, not this place. They are not confirmed work on one physical building. Ask which of them affect this place.",
             }
         )
     for finding in findings:

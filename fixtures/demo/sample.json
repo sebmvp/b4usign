@@ -1,0 +1,79 @@
+{
+  "mode": "illustrative",
+  "label": "Illustrative demo: Some records and findings are fictional examples. They do not describe a real property.",
+  "property": {
+    "property_id": "demo:sample-condo",
+    "address": "100 Example Bay Rd 12",
+    "folio": "demo-folio",
+    "parent_folio": null,
+    "official_use": "condo",
+    "municipality": "Example City",
+    "lon": null,
+    "lat": null,
+    "geometry": null,
+    "geometry_kind": "none",
+    "limitations": "Fictional sample. Not a government record."
+  },
+  "topics": [
+    {
+      "id": "condition",
+      "name": "Building condition",
+      "question": "Is there information about condition or maintenance?",
+      "summary": "A fictional inspection sample is shown so you can see how a future document would sit in this category.",
+      "status": "synthetic",
+      "status_label": "Synthetic example",
+      "finding_count": 1,
+      "questions": ["Ask for the real inspection report. This sample is not one."],
+      "not_integrated": ["Structural inspection reports"],
+      "sources": [],
+      "evidence": [
+        {
+          "id": "demo:inspection",
+          "title": "Fictional sample document",
+          "what": "Synthetic example. A sample inspection notes a worn balcony railing. This does not describe any real property.",
+          "why": "This shows where a future inspection document would appear. It is not evidence.",
+          "status": "synthetic",
+          "source_name": "Synthetic example",
+          "source_record_id": "demo:inspection",
+          "source_url": null,
+          "attribution": "synthetic",
+          "fields": {"note": "Fictional sample document"},
+          "event_date": null,
+          "retrieved_at": null,
+          "caveat": "Synthetic example. Not a government record.",
+          "synthetic": true
+        }
+      ]
+    },
+    {
+      "id": "association",
+      "name": "Association finances",
+      "question": "What should I know about the association's money?",
+      "summary": "A fictional reserve-study excerpt is shown. No real balance was retrieved.",
+      "status": "synthetic",
+      "status_label": "Synthetic example",
+      "finding_count": 1,
+      "questions": ["Request the real reserve study. This sample is not one."],
+      "not_integrated": ["Reserve study"],
+      "sources": [],
+      "evidence": [
+        {
+          "id": "demo:reserves",
+          "title": "Fictional sample document",
+          "what": "Synthetic example. A sample notice mentions a special assessment. It does not describe any real association.",
+          "why": "This shows where an association document would appear. It is not evidence.",
+          "status": "synthetic",
+          "source_name": "Synthetic example",
+          "source_record_id": "demo:reserves",
+          "source_url": null,
+          "attribution": "synthetic",
+          "fields": {"note": "Fictional sample document"},
+          "event_date": null,
+          "retrieved_at": null,
+          "caveat": "Synthetic example. Not a government record.",
+          "synthetic": true
+        }
+      ]
+    }
+  ]
+}

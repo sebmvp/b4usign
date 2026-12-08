@@ -545,3 +545,38 @@ th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 6p
   background: #fff; color: #273951; border-radius: 4px; padding: 3px 6px;
   font-size: 11px; font-weight: 650; max-width: 240px;
 }
+
+.band-page { background: #fff; color: #061b31; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.band-map { position: relative; min-height: 220px; background: #0d253d; }
+.band-map .map { position: absolute; inset: 0; height: 100%; border: 0; border-radius: 0; }
+.band-empty { margin: 0; padding: 28px; background: #102028; color: #fff; }
+.demo-banner { margin: 0; padding: 10px 16px; background: #8a5a12; color: #fff; font-weight: 700; }
+.band-handle {
+  display: flex; justify-content: space-between; align-items: center;
+  height: 28px; padding: 0 12px; background: #e8eef3; cursor: row-resize; font-size: 12px; font-weight: 650;
+}
+.band-handle button { border: 0; background: #fff; border-radius: 6px; padding: 2px 8px; font-weight: 700; }
+.band-body { padding: 16px 7vw 48px; max-width: 920px; }
+.band-page h1 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 32px; font-weight: 700; letter-spacing: -0.03em; margin: 10px 0 0; }
+.band-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.band-fact { margin: 0 0 4px; font-weight: 700; color: #0a6f96; white-space: nowrap; }
+.record-top { display: flex; gap: 14px; align-items: center; }
+.record-top a { color: #273951; font-size: 13px; font-weight: 700; text-decoration: none; }
+.band-page h2 { font-size: 18px; margin: 22px 0 8px; }
+.know { margin: 10px 0 0; padding-left: 18px; }
+.know li { font-weight: 650; margin: 4px 0; }
+.ask-row { display: flex; gap: 8px; margin-top: 10px; }
+.ask-row input { flex: 1; border: 1px solid #e5edf5; border-radius: 6px; padding: 10px; }
+.ask-row button { border: 0; background: #1cb4e0; color: #fff; border-radius: 6px; padding: 10px 14px; font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chips button { border: 1px solid #e5edf5; background: #fff; border-radius: 6px; padding: 4px 8px; font-size: 13px; font-weight: 650; }
+.ask-answer { margin-top: 12px; padding: 12px; border: 1px solid #e5edf5; border-radius: 8px; }
+.topic { border-top: 1px solid #e5edf5; padding: 8px 0; }
+.topic summary { cursor: pointer; display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.topic summary small, .topic-q { color: #0a6f96; font-weight: 650; }
+.source-line, .evidence-line { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: left; border: 0; border-top: 1px solid #eef3f6; background: transparent; padding: 8px 0; font-size: 14px; }
+.evidence-line { display: block; }
+@media (max-width: 800px) {
+  .band-body { padding: 14px 16px 40px; }
+  .band-page h1 { font-size: 26px; }
+}

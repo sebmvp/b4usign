@@ -57,6 +57,30 @@ export type Finding = {
   attribution: string;
   fields: Record<string, unknown>;
   caveat: string;
+  synthetic?: boolean;
+};
+
+export type Topic = {
+  id: string;
+  name: string;
+  question: string;
+  summary: string;
+  status: string;
+  status_label: string;
+  finding_count: number;
+  questions: string[];
+  not_integrated: string[];
+  sources: {
+    source_id: string;
+    status: string;
+    status_label: string;
+    detail: string;
+    checked_at: string | null;
+    explain: string;
+    record_count: number | null;
+    integrated: boolean;
+  }[];
+  evidence: Finding[];
 };
 
 export type Report = {
@@ -82,6 +106,9 @@ export type Report = {
   findings: Finding[];
   coverage: { source_id: string; status: string; label: string; detail: string; checked_at: string | null }[];
   checklist: { id: string; kind: "evidence" | "general"; text: string }[];
+  topics?: Topic[];
+  overview?: string[];
+  mode?: "real" | "illustrative";
   buildings: {
     ubid: string;
     folio: string;

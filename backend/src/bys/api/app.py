@@ -98,6 +98,25 @@ def map_coverage() -> dict:
         raise HTTPException(status_code=503, detail=f"Map coverage unavailable: {exc}") from exc
 
 
+@app.get("/api/v1/demo/report")
+def demo_report() -> dict:
+    from pathlib import Path
+    import json
+
+    path = Path(__file__).resolve().parents[4] / "fixtures" / "demo" / "sample.json"
+    payload = json.loads(path.read_text())
+    payload["mode"] = "illustrative"
+    payload.setdefault("checklist", [])
+    payload.setdefault("findings", [])
+    payload.setdefault("coverage", [])
+    payload.setdefault("buildings", [])
+    payload.setdefault("intent", "buy")
+    payload.setdefault("official_use", payload.get("property", {}).get("official_use", "condo"))
+    payload.setdefault("retrieved_at", None)
+    payload.setdefault("overview", [row["summary"] for row in payload.get("topics", [])[:3]])
+    return payload
+
+
 @app.get("/api/v1/properties/search")
 def search(q: str = Query(min_length=3, max_length=80)) -> dict:
     try:

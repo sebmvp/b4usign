@@ -4,9 +4,9 @@ Read this before changing the demo. Code and `docs/` win if this note drifts. Do
 
 ## What is on screen
 
-The homepage is a desktop satellite explorer. There is no phone layout. The old narrow-screen rules were removed on purpose.
+The homepage is a desktop satellite explorer. The property page is a map band you can drag taller, then the research. A window under 800px stacks the same band. It is not a separate phone app.
 
-Open http://127.0.0.1:5173/ after the database and API are up. The page is the map. Neighborhoods are the navigation, across the top.
+Open http://127.0.0.1:5173/ after the database and API are up. The homepage is the map. Neighborhoods are the navigation, across the top.
 
 The brand color is ocean blue, `#1cb4e0`, not Stripe purple. Selected city stroke is `#0a6f96`. Other cities are a light dashed line, `#7fd4ef`, with a white casing so the line reads on the photo. The legend uses a darker dash, `#1496c8`, because the light line disappears on a white card.
 
@@ -16,7 +16,9 @@ Brickell, Downtown, and Coconut Grove are cameras inside Miami. They are not off
 
 A pin is one of the three folios already stored. The fact on the pin is the flood zone, or "No zone" if none is stored. Listing price was not retrieved. Do not draw one.
 
-The investigation page is the record. Implication buttons open the government fields they came from. A house does not say "this unit." Repeated copies of the same permit number are shown once.
+The investigation page is a map header. Drag the handle under the photo to resize it. The address is the title. One fact sits beside it. Ask is under a short list of what was learned. Categories open the records: property, renovations, flood, condition, legal, and association when it is a condo. A house does not say "this unit." Repeated copies of the same permit number are shown once. Missing sources stay missing.
+
+An illustrative sample with fictional records is at http://127.0.0.1:5173/demo and `GET /api/v1/demo/report`. It is labeled synthetic. It is not mixed into a real folio.
 
 `apps/web/src/pages/Landing.tsx` is no longer routed. Do not bring it back as the homepage.
 
@@ -39,10 +41,10 @@ On 8 December 2026 the county flood service answered `Token Required` for the Al
 ## What is not built
 
 - No marketplace listings. No prices. No buy/rent inventory.
-- No phone screen.
+- No separate phone app. The property page stacks on a narrow window.
 - No flood polygon.
-- No code enforcement, 311, association budget, or reserve study.
-- Document upload is off.
+- No code enforcement, 311, association budget, or reserve study. Those categories say they are not included.
+- Document upload is off. The demo route is the only place a fictional document appears, and it is labeled synthetic.
 - Answers are assembled from stored findings unless `BYS_USE_OLLAMA=1`. That flag is not the default.
 
 ## How to run
@@ -61,6 +63,6 @@ The explorer reads `GET /api/v1/map/coverage`. Municipality geometry is `core.ju
 
 ## Git
 
-`main` was 4 commits ahead of `origin/main` before this explorer work. That work is local and uncommitted. Do not push unless asked. Do not commit `.hermes/`.
+Do not commit `.hermes/`. Push only when asked.
 
-The capture of the homepage is `docs/screenshots/explorer.jpg`. The investigation sheet capture is `docs/screenshots/report.jpg`.
+The investigation capture is `docs/screenshots/record.jpg`. The homepage capture is `docs/screenshots/explorer.jpg`.
